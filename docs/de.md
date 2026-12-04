@@ -1,0 +1,199 @@
+# Dynamisches DNS mit Route 53
+
+Halte A-Einträge (und auf Wunsch AAAA-Einträge) einer gehosteten Zone bei
+[Amazon Route 53](https://aws.amazon.com/de/route53/) auf der öffentlichen
+Adresse deines Zuhauses: `example.com`, `home.example.com`, `*.example.com`…
+Gladys liest regelmäßig die öffentliche Adresse und aktualisiert Route 53,
+sobald sie sich ändert. Diese Integration ist **nur für Amazon Route 53**: Für
+einen anderen Anbieter von dynamischem DNS suche seine eigene Integration im
+Store.
+
+> **Ohne die Hardware entwickelt: Rückmeldungen willkommen.** Diese Integration
+> wurde gegen [moto](https://github.com/getmoto/moto) getestet, einen
+> AWS-Emulator (Zone, Einträge, abgelehnter Schlüssel, fehlende Berechtigung,
+> unbekannte Zone), aber weder mit einem echten AWS-Konto noch mit einer echten
+> Gladys-Installation. Wenn etwas nicht wie beschrieben funktioniert, sag es im
+> [Gladys-Forum](https://community.gladysassistant.com) oder in den
+> [Issues](https://github.com/guim31/gladys-route53/issues).
+
+## Was du brauchst
+
+- Gladys Assistant 5.1.0 oder neuer, mit Internetzugang.
+- Ein AWS-Konto mit einer **öffentlichen gehosteten Zone** in Route 53 (die
+  Domain kann überall registriert sein, solange sie die Nameserver von Route 53
+  nutzt).
+- Einen **IAM-Benutzer**, der auf diese Zone beschränkt ist, und einen
+  **Zugriffsschlüssel** für ihn (siehe unten). Nutze nie die Schlüssel des
+  Root-Kontos.
+
+## Einrichtung
+
+1. Öffne in der AWS-Konsole **IAM**, dann **Users**, und lege einen Benutzer an
+   (ohne Konsolenzugang). Hänge ihm die Richtlinie unten als Inline-Richtlinie
+   an, mit der ID deiner gehosteten Zone.
+2. Lege im Tab **Security credentials** des Benutzers einen
+   **Zugriffsschlüssel** an (Anwendungsfall: „Application running outside
+   AWS“). Kopiere die Zugriffsschlüssel-ID und den geheimen Zugriffsschlüssel:
+   Das Secret wird nur einmal angezeigt.
+3. Kopiere in der Route-53-Konsole unter **Hosted zones** die **ID der
+   gehosteten Zone** („Hosted zone ID“), wie `Z0123456789ABCDEFGHIJ`.
+4. Öffne in Gladys **Integrationen**, dann diese Integration, dann
+   **Konfiguration**, und fülle aus:
+   - **Zugriffsschlüssel-ID** und **Geheimer Zugriffsschlüssel**: der Schlüssel
+     aus Schritt 2.
+   - **ID der gehosteten Zone**: die ID aus Schritt 3.
+   - **Zu aktualisierende Namen**: die vollständigen Namen, durch Kommas
+     getrennt, wie `example.com, home.example.com`. Bis zu 8. Ein fehlender
+     Eintrag wird angelegt.
+   - **TTL (Sekunden)**: standardmäßig 300; mit 60 wird eine Änderung schneller
+     sichtbar.
+   - **A-Einträge aktualisieren (IPv4)**: standardmäßig eingeschaltet.
+   - **AAAA-Einträge aktualisieren (IPv6)**: standardmäßig ausgeschaltet. Schalte
+     es nur ein, wenn das Docker-Netz von Gladys das Internet über IPv6
+     erreicht.
+   - **Prüfung der öffentlichen Adresse**: wie oft die öffentliche Adresse
+     gelesen wird, standardmäßig alle 5 Minuten. Route 53 selbst wird nur
+     aufgerufen, wenn sich ein Eintrag ändern muss.
+   - **Sprache der Texte der Integration**: die Sprache der Funktionsnamen und
+     der Ergebnisse.
+5. Speichere. Der Verbindungsstatus zeigt, was fehlt oder was AWS abgelehnt
+   hat.
+6. Füge im Tab **Entdecken** die Geräte hinzu, denen du folgen willst.
+
+### IAM-Richtlinie
+
+Die kleinste Richtlinie, die funktioniert: die Zone und ihre Einträge lesen und
+nur A- und AAAA-Einträge per UPSERT ändern. Ersetze `Z0123456789ABCDEFGHIJ`
+durch die ID deiner gehosteten Zone.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["route53:GetHostedZone", "route53:ListResourceRecordSets"],
+      "Resource": "arn:aws:route53:::hostedzone/Z0123456789ABCDEFGHIJ"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "route53:ChangeResourceRecordSets",
+      "Resource": "arn:aws:route53:::hostedzone/Z0123456789ABCDEFGHIJ",
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "route53:ChangeResourceRecordSetsRecordTypes": ["A", "AAAA"],
+          "route53:ChangeResourceRecordSetsActions": ["UPSERT"]
+        }
+      }
+    }
+  ]
+}
+```
+
+Um auch die Namen zu beschränken, ergänze die Bedingung um
+`"route53:ChangeResourceRecordSetsNormalizedRecordNames": ["home.example.com"]`.
+Ein Platzhalter wird dort `\052` geschrieben, in JSON `"\\052.example.com"`.
+
+## Geräte
+
+- **Ein Gerät pro Name** („home.example.com (Route 53)“), mit Texten:
+  - **IPv4-Adresse (A)** und **IPv6-Adresse (AAAA)**: der Wert, der bei
+    Route 53 eingetragen ist (nur die eingeschalteten Familien).
+  - **Letztes Ergebnis**: `Aktuell`, `Wartet` oder der letzte Fehler
+    (Zugriffsschlüssel abgelehnt, Berechtigung verweigert, gehostete Zone nicht
+    gefunden, Name außerhalb der Zone…).
+  - **Letzte Aktualisierung**: wann der Eintrag zuletzt geprüft oder geändert
+    wurde.
+- **Öffentliche Adresse (Route 53)**: die **Öffentliche IPv4** und/oder
+  **Öffentliche IPv6** deines Zuhauses.
+
+Bevor sie etwas ändert, liest die Integration die Einträge des Namens und
+sendet nur, was abweicht (eine Änderung pro Name, A und AAAA zusammen). Die
+Integration ruft Route 53 nur auf, wenn die öffentliche Adresse von der eingetragenen
+abweicht, wenn sich ein Name, der Schlüssel, die Zone oder die TTL ändert,
+einmal am Tag zur Prüfung, ob niemand den Eintrag von Hand geändert hat, oder
+auf Anfrage. Was Route 53 enthält, wird gespeichert: Ein Neustart von Gladys
+sendet nichts. Ein fehlgeschlagenes Update wird nach 2, 4, 8… Minuten
+wiederholt (höchstens einer Stunde); ein abgelehnter Schlüssel, eine fehlende
+Berechtigung oder eine unbekannte Zone warten auf eine neue Adresse oder eine
+neue Konfiguration.
+
+## Dashboard
+
+Das Widget **Dynamisches DNS Route 53** zeigt die öffentliche Adresse, eine
+Zeile pro Name (seine Adresse, wenn er aktuell ist, sonst den Fehler), die Zeit
+der letzten Prüfung und eine Schaltfläche **Jetzt aktualisieren**. Seine
+Einstellungen blenden die öffentliche Adresse (**Öffentliche Adresse anzeigen**)
+und die Schaltfläche (**Schaltfläche Aktualisieren anzeigen**) aus.
+
+## Szenen
+
+### Auslöser
+
+- **Route 53: öffentliche Adresse geändert**: Die öffentliche IPv4- oder
+  IPv6-Adresse deines Zuhauses hat sich geändert. Filter: **Adresse** (IPv4
+  oder IPv6). Variablen: **Adressfamilie**, **Neue Adresse**, **Vorherige
+  Adresse**.
+- **Route 53: Eintrag aktualisiert**: Route 53 hat die Einträge eines Namens
+  geändert (neue Adresse oder korrigierte TTL). Filter: **Name**. Variablen: **Name**, **IPv4-Adresse**,
+  **IPv6-Adresse**.
+- **Route 53: Aktualisierung fehlgeschlagen**: Ein Name konnte nicht
+  aktualisiert werden, einmal pro Fehler und nicht bei jedem Versuch. Filter:
+  **Name**, **Grund**. Variablen: **Name**, **Grund**, **Antwort von Route 53**.
+
+### Aktionen
+
+- **Route 53: jetzt aktualisieren**: liest und korrigiert jeden Eintrag.
+  Schlägt fehl, wenn ein Name nicht aktualisiert werden konnte. Ausgaben:
+  **Aktuelle Namen**, **Öffentliche IPv4**, **Öffentliche IPv6**.
+
+Die Aktion **Jetzt aktualisieren** im Konfigurationsbildschirm macht dasselbe,
+höchstens einmal pro Minute.
+
+### Szenen-Ideen
+
+- Eine Nachricht erhalten, wenn sich die öffentliche Adresse deines Zuhauses
+  ändert.
+- Eine Nachricht erhalten, wenn ein Update mit dem Grund **Berechtigung
+  verweigert** fehlschlägt.
+
+## Fehlerbehebung
+
+- **„AWS lehnt den Zugriffsschlüssel ab“**: Prüfe Zugriffsschlüssel-ID und
+  Secret (lege einen neuen Schlüssel an, wenn das Secret verloren ist) und ob
+  der Schlüssel aktiv ist.
+- **„Dem IAM-Benutzer fehlt eine Berechtigung für die Zone“**: Hänge die
+  Richtlinie oben an, mit der richtigen ID der gehosteten Zone.
+- **„Route 53 findet die gehostete Zone nicht“**: Kopiere die ID der
+  gehosteten Zone erneut aus der Route-53-Konsole.
+- **„Ein Name gehört nicht zur gehosteten Zone“**: Ein Name muss mit dem Namen
+  der Zone enden.
+- **„Ein Name hat einen Alias- oder Routing-Eintrag“**: Die Integration ersetzt
+  nie einen Alias (CloudFront, Load Balancer…) oder einen gewichteten,
+  Latenz- oder Failover-Eintrag. Nutze einen anderen Namen.
+- **„Route 53 hat eine Änderung abgelehnt“**: oft ein CNAME, der schon auf dem
+  Namen liegt. Die Protokolle zeigen die Antwort von Route 53.
+- Sobald das Problem bei AWS behoben ist, speichere die Konfiguration erneut
+  oder nutze **Jetzt aktualisieren**: Ein abgelehnter Name wird vorher nicht
+  wiederholt.
+- **„Die öffentliche IPv6 kann nicht gelesen werden“**: Das Docker-Netz von
+  Gladys hat kein IPv6. Schalte **AAAA-Einträge aktualisieren (IPv6)** aus.
+- Für Details starte die Integration mit der Umgebungsvariable
+  `LOG_LEVEL=debug`. Secret und Zugriffsschlüssel erscheinen nie in den
+  Protokollen.
+
+## Grenzen
+
+- Nur Amazon Route 53, eine gehostete Zone pro Installation, höchstens 8
+  Namen.
+- Aufrufe der Route-53-API sind kostenlos und weit unter dem AWS-Limit von 5
+  Anfragen pro Sekunde; die gehostete Zone selbst berechnet AWS (etwa 0,50 USD
+  im Monat).
+- Die öffentliche Adresse wird bei drei Internetdiensten gelesen (ipify,
+  icanhazip, ident.me); zwei müssen übereinstimmen, bevor ein Eintrag
+  verschoben wird: Eine falsche Antwort ändert nie dein DNS.
+- IPv6 braucht IPv6 im Docker-Netz von Gladys, was selten ist.
+- Hinter einem CGNAT (manche 4G- und Glasfaser-Boxen) ist die öffentliche
+  Adresse geteilt, und dynamisches DNS kann dein Zuhause nicht erreichen.
+- Nicht mit Amazon Web Services verbunden. Amazon Route 53 ist eine Marke von
+  Amazon.com, Inc. oder seinen Tochtergesellschaften.

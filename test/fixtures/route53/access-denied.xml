@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ErrorResponse><Errors><Error><Code>AccessDenied</Code><Message>User: arn:aws:iam::123456789012:user/g is not authorized to perform: route53:ChangeResourceRecordSets</Message><Type>Sender</Type></Error></Errors></ErrorResponse>
