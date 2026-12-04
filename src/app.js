@@ -32,6 +32,7 @@ import { REPORT_TEXT, RESULT_TEXT, STATUS_TEXT, all } from './texts.js';
 import { WIDGET_ACTION, WIDGET_KEY, buildWidgetContent } from './widgets.js';
 
 const logger = createLogger({ name: 'route53' });
+const LABELS = { ipv4: 'IPv4', ipv6: 'IPv6' };
 
 /**
  * A failed user action: Gladys shows in red what a handler throws, in green
@@ -138,6 +139,8 @@ export function registerHandlers(gladys, options = {}) {
   let lastDevices = null;
   let lastShown = null;
   let zoneCache = null; // { hash, name }: the zone name of the current key and zone
+  // Per family: no IP-echo service answered at the last check (not persisted).
+  const unreadable = { ipv4: false, ipv6: false };
 
   const statusLog = createFailureLog(logger, { recovered: 'Connection status published again' });
   const publishLog = createFailureLog(logger, { recovered: 'States published again' });
@@ -147,7 +150,7 @@ export function registerHandlers(gladys, options = {}) {
     Object.keys(FAMILIES).map((family) => [
       family,
       createFailureLog(logger, {
-        recovered: `The public ${family.toUpperCase()} address can be read again`,
+        recovered: `The public ${LABELS[family]} address can be read again`,
       }),
     ]),
   );
@@ -170,19 +173,21 @@ export function registerHandlers(gladys, options = {}) {
     if (config.noName) {
       return STATUS_TEXT.noName;
     }
-    if (config.malformed > 0) {
-      return STATUS_TEXT.malformed;
-    }
     const records = config.entries.map((entry) => state.records[entry.id] ?? {});
     const permanent = PERMANENT_KINDS.find((kind) => records.some((r) => r.error === kind));
     if (permanent) {
       return STATUS_TEXT[permanent];
     }
+    if (config.malformed > 0) {
+      return STATUS_TEXT.malformed;
+    }
     if (state.last_check) {
-      if (config.families.includes('ipv4') && !state.public.ipv4) {
+      const unread = (family) =>
+        config.families.includes(family) && (unreadable[family] || !state.public[family]);
+      if (unread('ipv4')) {
         return STATUS_TEXT.noAddress;
       }
-      if (config.families.includes('ipv6') && !state.public.ipv6) {
+      if (unread('ipv6')) {
         return STATUS_TEXT.noAddress6;
       }
     }
@@ -325,12 +330,12 @@ export function registerHandlers(gladys, options = {}) {
   }
 
   /** The zone name, read once per key and zone. */
-  async function zoneName(client) {
-    const hash = config.entries[0]?.hash;
+  async function zoneName(client, cfg) {
+    const hash = cfg.entries[0]?.hash;
     if (zoneCache?.hash === hash) {
       return zoneCache.name;
     }
-    const name = await client.getZoneName(config.zoneId);
+    const name = await client.getZoneName(cfg.zoneId);
     zoneCache = { hash, name };
     return name;
   }
@@ -341,9 +346,10 @@ export function registerHandlers(gladys, options = {}) {
    * @param {boolean} force
    * @param {Date} at
    * @param {object} report
-   * @param {{ client: object, zone: string|null, error: Error|null }} shared what
-   *   holds for every name: the client, the zone name once read, and an error
-   *   of the whole zone (key, zone, Route 53 unreachable).
+   * @param {{ cfg: object, client: object, zone: string|null, error: Error|null }} shared
+   *   what holds for every name: the configuration the check started with (a
+   *   new one may arrive meanwhile), its client, the zone name once read, and an
+   *   error of the whole zone (key, zone, Route 53 unreachable).
    */
   async function syncName(entry, wanted, force, at, report, shared) {
     const record = state.records[entry.id] ?? {};
@@ -367,7 +373,7 @@ export function registerHandlers(gladys, options = {}) {
     const device = recordIds(gladys, entry).device;
     if (!shared.zone && !shared.error) {
       try {
-        shared.zone = await zoneName(shared.client);
+        shared.zone = await zoneName(shared.client, shared.cfg);
         zoneLog.ok();
       } catch (err) {
         shared.error = err;
@@ -386,7 +392,8 @@ export function registerHandlers(gladys, options = {}) {
       return;
     }
     try {
-      const existing = await shared.client.getRecords(config.zoneId, entry.name);
+      const { cfg } = shared;
+      const existing = await shared.client.getRecords(cfg.zoneId, entry.name);
       const changes = [];
       for (const [family, address] of Object.entries(wanted)) {
         const type = FAMILIES[family];
@@ -398,14 +405,14 @@ export function registerHandlers(gladys, options = {}) {
           current &&
           current.values.length === 1 &&
           sameAddress(current.values[0], address) &&
-          current.ttl === config.ttl
+          current.ttl === cfg.ttl
         ) {
           continue;
         }
-        changes.push({ name: entry.name, type, ttl: config.ttl, value: address });
+        changes.push({ name: entry.name, type, ttl: cfg.ttl, value: address });
       }
       if (changes.length > 0) {
-        await shared.client.upsert(config.zoneId, changes);
+        await shared.client.upsert(cfg.zoneId, changes);
       }
       Object.assign(record, {
         ...wanted,
@@ -456,15 +463,24 @@ export function registerHandlers(gladys, options = {}) {
         }
       }
     }
+    // A family turned off forgets its public address: turned on again, it
+    // sends only an address confirmed anew.
+    for (const family of Object.keys(FAMILIES)) {
+      if (!config.families.includes(family)) {
+        state.public[family] = null;
+        unreadable[family] = false;
+      }
+    }
   }
 
   async function check(force) {
     await loaded;
     const at = now();
-    const report = { ok: 0, failed: [], total: config.entries.length };
-    if (config.entries.length > 0) {
+    const cfg = config;
+    const report = { ok: 0, failed: [], total: cfg.entries.length };
+    if (cfg.entries.length > 0) {
       const wanted = {};
-      for (const family of config.families) {
+      for (const family of cfg.families) {
         const previous = state.public[family];
         const detected = await detectAddress({
           family,
@@ -472,24 +488,25 @@ export function registerHandlers(gladys, options = {}) {
           start: rotation,
           request,
         });
+        unreadable[family] = !detected.reachable;
         if (detected.reachable) {
           publicLogs[family].ok();
         } else {
           publicLogs[family].fail(
-            `Cannot read the public ${family.toUpperCase()} address (no service answered)`,
+            `Cannot read the public ${LABELS[family]} address (no service answered)`,
           );
         }
         if (detected.confirmed && detected.address !== previous) {
           state.public[family] = detected.address;
           if (previous) {
-            logger.info(`The public ${family.toUpperCase()} address changed`);
+            logger.info(`The public ${LABELS[family]} address changed`);
             await fire(TRIGGERS.PUBLIC_IP_CHANGED, {
               family,
               ip: detected.address,
               previous_ip: previous,
             });
           } else {
-            logger.info(`Public ${family.toUpperCase()} address found`);
+            logger.info(`Public ${LABELS[family]} address found`);
           }
         }
         // A forced update never sends an address it could not confirm now.
@@ -500,9 +517,10 @@ export function registerHandlers(gladys, options = {}) {
       }
       rotation += 1;
       const shared = {
+        cfg,
         client: createClient({
-          accessKeyId: config.accessKeyId,
-          secretAccessKey: config.secretAccessKey,
+          accessKeyId: cfg.accessKeyId,
+          secretAccessKey: cfg.secretAccessKey,
           endpoint,
           request,
           now,
@@ -510,7 +528,7 @@ export function registerHandlers(gladys, options = {}) {
         zone: null,
         error: null,
       };
-      for (const entry of config.entries) {
+      for (const entry of cfg.entries) {
         await syncName(entry, wanted, force, at, report, shared);
       }
       state.last_check = at.toISOString();
@@ -558,8 +576,21 @@ export function registerHandlers(gladys, options = {}) {
       } catch (err) {
         logger.error(`Check failed: ${err.message}`);
       }
-      schedule(config.interval_ms);
+      schedule(nextDelay());
     }, delay);
+  }
+
+  /** The interval, or sooner when a failed update is due for a retry. */
+  function nextDelay() {
+    const at = now().getTime();
+    let delay = config.interval_ms;
+    for (const entry of config.entries) {
+      const record = state.records[entry.id];
+      if (record?.error && record.key === entry.hash && record.retry_at) {
+        delay = Math.min(delay, Math.max(1000, record.retry_at - at));
+      }
+    }
+    return delay;
   }
 
   async function applyConfig(raw) {
@@ -608,7 +639,7 @@ export function registerHandlers(gladys, options = {}) {
       logger.error(`Update failed: ${err.message}`);
       throw new ActionFailure(STATUS_TEXT.unexpected);
     } finally {
-      schedule(config.interval_ms);
+      schedule(nextDelay());
     }
   }
 

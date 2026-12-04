@@ -312,7 +312,7 @@
         "de": "Liest die öffentliche Adresse und die Einträge und korrigiert jeden abweichenden Eintrag. Höchstens einmal pro Minute.",
         "es": "Lee la dirección pública y los registros, y corrige cada registro que difiera. Como máximo una vez por minuto."
       },
-      "timeout_seconds": 90
+      "timeout_seconds": 120
     }
   ],
   "scene_triggers": [
@@ -405,10 +405,10 @@
         "es": "Route 53: registro actualizado"
       },
       "description": {
-        "en": "Route 53 pointed a name at a new address.",
-        "fr": "Route 53 a pointé un nom sur une nouvelle adresse.",
-        "de": "Route 53 hat einen Namen auf eine neue Adresse gesetzt.",
-        "es": "Route 53 ha apuntado un nombre a una nueva dirección."
+        "en": "Route 53 changed the records of a name: new address, or TTL corrected.",
+        "fr": "Route 53 a modifié les enregistrements d'un nom : nouvelle adresse, ou TTL corrigé.",
+        "de": "Route 53 hat die Einträge eines Namens geändert: neue Adresse oder korrigierte TTL.",
+        "es": "Route 53 ha modificado los registros de un nombre: nueva dirección o TTL corregido."
       },
       "fields": [
         {
@@ -618,7 +618,7 @@
         "de": "Liest und korrigiert jeden Eintrag. Schlägt fehl, wenn ein Name nicht aktualisiert werden konnte.",
         "es": "Lee y corrige cada registro. Falla si no se ha podido actualizar un nombre."
       },
-      "timeout_seconds": 90,
+      "timeout_seconds": 120,
       "outputs": [
         {
           "key": "updated",
@@ -669,7 +669,7 @@
         "es": "Dirección pública, estado de cada nombre y botón Actualizar ahora."
       },
       "icon": "globe",
-      "action_timeout_seconds": 90,
+      "action_timeout_seconds": 120,
       "settings": [
         {
           "key": "show_public_ip",

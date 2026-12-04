@@ -61,7 +61,11 @@ export function isPublicAddress(address, family) {
 export async function askSource(source, family, request = httpGet) {
   try {
     const { status, text } = await request(source.url, { timeout: SOURCE_TIMEOUT_MS });
-    const address = String(text).trim().toLowerCase();
+    let address = String(text).trim().toLowerCase();
+    if (family === 'ipv6' && isIP(address) === 6) {
+      // One writing per address, so that two services agree on it.
+      address = new URL(`http://[${address}]/`).hostname.slice(1, -1);
+    }
     return status === 200 && isPublicAddress(address, family) ? address : null;
   } catch {
     return null;

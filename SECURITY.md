@@ -37,8 +37,8 @@ What the integration handles:
   and is never sent, logged nor written to disk. Give this user only the
   minimal policy of the documentation, limited to one hosted zone;
 - under `/data`, `route53-state.json`: the public addresses, and per name the
-  addresses in place at Route 53, the last error and a short hash of the key,
-  zone and TTL (to notice a change);
+  addresses in place at Route 53, the last error and a 12-character fragment
+  of a SHA-256 of the key (secret included), zone and TTL (to notice a change);
 - outgoing HTTPS requests only: `route53.amazonaws.com`, and three public
   address services (ipify, icanhazip, ident.me). No port is opened.
 

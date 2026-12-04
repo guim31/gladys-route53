@@ -92,6 +92,7 @@ durch die ID deiner gehosteten Zone.
 
 Um auch die Namen zu beschränken, ergänze die Bedingung um
 `"route53:ChangeResourceRecordSetsNormalizedRecordNames": ["home.example.com"]`.
+Ein Platzhalter wird dort `\052` geschrieben, in JSON `"\\052.example.com"`.
 
 ## Geräte
 
@@ -133,8 +134,8 @@ und die Schaltfläche (**Schaltfläche Aktualisieren anzeigen**) aus.
   IPv6-Adresse deines Zuhauses hat sich geändert. Filter: **Adresse** (IPv4
   oder IPv6). Variablen: **Adressfamilie**, **Neue Adresse**, **Vorherige
   Adresse**.
-- **Route 53: Eintrag aktualisiert**: Route 53 hat einen Namen auf eine neue
-  Adresse gesetzt. Filter: **Name**. Variablen: **Name**, **IPv4-Adresse**,
+- **Route 53: Eintrag aktualisiert**: Route 53 hat die Einträge eines Namens
+  geändert (neue Adresse oder korrigierte TTL). Filter: **Name**. Variablen: **Name**, **IPv4-Adresse**,
   **IPv6-Adresse**.
 - **Route 53: Aktualisierung fehlgeschlagen**: Ein Name konnte nicht
   aktualisiert werden, einmal pro Fehler und nicht bei jedem Versuch. Filter:

@@ -120,7 +120,7 @@ export const STATUS_TEXT = {
     en: 'No access key: enter the access key ID of an IAM user allowed on the zone.',
     fr: "Aucune clé d'accès : saisissez l'ID de clé d'accès d'un utilisateur IAM autorisé sur la zone.",
     de: 'Kein Zugriffsschlüssel: Gib die Zugriffsschlüssel-ID eines IAM-Benutzers mit Rechten auf die Zone ein.',
-    es: 'Ninguna clave de acceso: introduzca el ID de clave de acceso de un usuario IAM autorizado en la zona.',
+    es: 'Falta la clave de acceso: introduzca el ID de clave de acceso de un usuario IAM autorizado en la zona.',
   },
   badAccessKey: {
     en: 'The access key ID is not valid: it looks like AKIA followed by 16 letters and digits.',
@@ -132,13 +132,13 @@ export const STATUS_TEXT = {
     en: 'No secret access key: it is shown once, when the access key is created.',
     fr: "Aucune clé d'accès secrète : elle s'affiche une seule fois, à la création de la clé.",
     de: 'Kein geheimer Zugriffsschlüssel: Er wird nur einmal angezeigt, beim Erstellen des Schlüssels.',
-    es: 'Ninguna clave de acceso secreta: solo se muestra una vez, al crear la clave.',
+    es: 'Falta la clave de acceso secreta: solo se muestra una vez, al crear la clave.',
   },
   noZone: {
     en: 'No hosted zone ID: copy it from the Route 53 console (Hosted zones).',
     fr: 'Aucun ID de zone hébergée : copiez-le depuis la console Route 53 (Hosted zones).',
     de: 'Keine ID der gehosteten Zone: Kopiere sie aus der Route-53-Konsole (Hosted zones).',
-    es: 'Ningún ID de zona alojada: cópielo desde la consola de Route 53 (Hosted zones).',
+    es: 'Falta el ID de zona alojada: cópielo desde la consola de Route 53 (Hosted zones).',
   },
   badZone: {
     en: 'The hosted zone ID is not valid: it looks like Z0123456789ABCDEFGHIJ.',
@@ -178,7 +178,7 @@ export const STATUS_TEXT = {
   },
   [ERROR_KINDS.DENIED]: {
     en: 'The IAM user lacks a permission on the zone: see the policy in the documentation.',
-    fr: "L'utilisateur IAM n'a pas une permission sur la zone : voir la politique dans la documentation.",
+    fr: "Il manque une permission sur la zone à l'utilisateur IAM : voir la politique dans la documentation.",
     de: 'Dem IAM-Benutzer fehlt eine Berechtigung für die Zone: Sieh dir die Richtlinie in der Doku an.',
     es: 'Al usuario IAM le falta un permiso en la zona: vea la política en la documentación.',
   },

@@ -86,7 +86,7 @@ de su zona alojada.
 
 Para limitar también los nombres, añada
 `"route53:ChangeResourceRecordSetsNormalizedRecordNames": ["casa.ejemplo.es"]`
-a la condición.
+a la condición. Un comodín se escribe ahí `\052`, en JSON `"\\052.ejemplo.es"`.
 
 ## Dispositivos
 
@@ -125,8 +125,8 @@ pública (**Mostrar la dirección pública**) y el botón (**Mostrar el botón A
 - **Route 53: dirección pública cambiada**: la dirección IPv4 o IPv6 pública
   de la casa ha cambiado. Filtro: **Dirección** (IPv4 o IPv6). Variables:
   **Familia de dirección**, **Nueva dirección**, **Dirección anterior**.
-- **Route 53: registro actualizado**: Route 53 ha apuntado un nombre a una
-  nueva dirección. Filtro: **Nombre**. Variables: **Nombre**, **Dirección
+- **Route 53: registro actualizado**: Route 53 ha modificado los registros de
+  un nombre (nueva dirección o TTL corregido). Filtro: **Nombre**. Variables: **Nombre**, **Dirección
   IPv4**, **Dirección IPv6**.
 - **Route 53: actualización fallida**: no se ha podido actualizar un nombre,
   una vez por error y no en cada intento. Filtros: **Nombre**, **Motivo**.

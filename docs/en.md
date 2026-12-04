@@ -83,7 +83,8 @@ zone ID.
 
 To restrict the names too, add
 `"route53:ChangeResourceRecordSetsNormalizedRecordNames": ["home.example.com"]`
-to the condition.
+to the condition. A wildcard is written `\052` there, in JSON
+`"\\052.example.com"`.
 
 ## Devices
 
@@ -120,8 +121,8 @@ public address**) and the button (**Show the Update button**).
 - **Route 53: public address changed**: the public IPv4 or IPv6 address of
   the home changed. Filter: **Address** (IPv4 or IPv6). Variables: **Address
   family**, **New address**, **Previous address**.
-- **Route 53: record updated**: Route 53 pointed a name at a new address.
-  Filter: **Name**. Variables: **Name**, **IPv4 address**, **IPv6 address**.
+- **Route 53: record updated**: Route 53 changed the records of a name (new
+  address, or TTL corrected). Filter: **Name**. Variables: **Name**, **IPv4 address**, **IPv6 address**.
 - **Route 53: update failed**: a name could not be updated, once per error and
   not at every retry. Filters: **Name**, **Reason**. Variables: **Name**,
   **Reason**, **Route 53 answer**.

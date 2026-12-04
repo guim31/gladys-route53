@@ -487,3 +487,40 @@ test('a name removed during a check is forgotten', async (t) => {
   await world.timers.runAll();
   assert.deepEqual(Object.keys(world.store.data.records), ['example.com']);
 });
+
+test('IPv6 turned off then on again sends no address it cannot confirm now', async (t) => {
+  const internet = createFakeInternet();
+  internet.ipv6 = IPV6;
+  const config = { ...BASE_CONFIG, names: 'home.example.com', ipv6: true };
+  const world = await createWorld({ internet, config });
+  t.after(() => world.app.stop());
+  await world.fake.configUpdated({ ...config, ipv6: false });
+  await world.timers.runAll();
+  internet.ipv6 = null;
+  internet.records['home.example.com'].AAAA.values = ['2001:db8::99'];
+  await world.fake.configUpdated(config);
+  await world.timers.runAll();
+  assert.deepEqual(internet.records['home.example.com'].AAAA.values, ['2001:db8::99']);
+  assert.match(world.fake.connectionStatus.message.en, /IPv6 cannot be read/);
+});
+
+test('the public address lost after a success is said in the status, then recovers', async (t) => {
+  const world = await createWorld();
+  t.after(() => world.app.stop());
+  world.internet.ipv4 = null;
+  world.advance(300000);
+  await world.timers.runAll();
+  assert.match(world.fake.connectionStatus.message.en, /public address cannot be read/);
+  world.internet.ipv4 = IPV4;
+  world.advance(300000);
+  await world.timers.runAll();
+  assert.deepEqual(world.fake.connectionStatus, { connected: true });
+});
+
+test('a failed update arms the timer for its retry, before the interval', async (t) => {
+  const internet = createFakeInternet();
+  internet.down = 'ECONNREFUSED';
+  const world = await createWorld({ internet, config: { ...BASE_CONFIG, interval: '3600' } });
+  t.after(() => world.app.stop());
+  assert.equal(world.timers.pending.at(-1).delay, RETRY_FIRST_MS);
+});

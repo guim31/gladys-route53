@@ -90,7 +90,7 @@ et seulement faire des UPSERT d'enregistrements A et AAAA. Remplacez
 
 Pour limiter aussi les noms, ajoutez
 `"route53:ChangeResourceRecordSetsNormalizedRecordNames": ["maison.exemple.fr"]`
-à la condition.
+à la condition. Un joker s'y écrit `\052`, en JSON `"\\052.exemple.fr"`.
 
 ## Appareils
 
@@ -130,8 +130,8 @@ et un bouton **Mettre à jour**. Ses réglages masquent l'adresse publique
 - **Route 53 : adresse publique changée** : l'adresse IPv4 ou IPv6 publique de
   la maison a changé. Filtre : **Adresse** (IPv4 ou IPv6). Variables :
   **Famille d'adresse**, **Nouvelle adresse**, **Adresse précédente**.
-- **Route 53 : enregistrement mis à jour** : Route 53 a pointé un nom sur une
-  nouvelle adresse. Filtre : **Nom**. Variables : **Nom**, **Adresse IPv4**,
+- **Route 53 : enregistrement mis à jour** : Route 53 a modifié les enregistrements
+  d'un nom (nouvelle adresse, ou TTL corrigé). Filtre : **Nom**. Variables : **Nom**, **Adresse IPv4**,
   **Adresse IPv6**.
 - **Route 53 : mise à jour échouée** : un nom n'a pas pu être mis à jour, une
   fois par erreur et pas à chaque essai. Filtres : **Nom**, **Raison**.
@@ -156,7 +156,7 @@ chose, au plus une fois par minute.
 
 - **« AWS refuse la clé d'accès »** : vérifiez l'ID de clé d'accès et le secret
   (créez une nouvelle clé si le secret est perdu), et que la clé est active.
-- **« L'utilisateur IAM n'a pas une permission sur la zone »** : attachez la
+- **« Il manque une permission sur la zone à l'utilisateur IAM »** : attachez la
   politique ci-dessus, avec le bon ID de zone hébergée.
 - **« Route 53 ne trouve pas la zone hébergée »** : recopiez l'ID de la zone
   hébergée depuis la console Route 53.
