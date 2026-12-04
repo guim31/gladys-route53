@@ -586,8 +586,10 @@ export function registerHandlers(gladys, options = {}) {
     let delay = config.interval_ms;
     for (const entry of config.entries) {
       const record = state.records[entry.id];
-      if (record?.error && record.key === entry.hash && record.retry_at) {
-        delay = Math.min(delay, Math.max(1000, record.retry_at - at));
+      // A retry already due (a name waiting for an address, say) is left to
+      // the next check: never a timer of a second in a loop.
+      if (record?.error && record.key === entry.hash && record.retry_at > at) {
+        delay = Math.min(delay, record.retry_at - at);
       }
     }
     return delay;

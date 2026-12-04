@@ -524,3 +524,16 @@ test('a failed update arms the timer for its retry, before the interval', async 
   t.after(() => world.app.stop());
   assert.equal(world.timers.pending.at(-1).delay, RETRY_FIRST_MS);
 });
+
+test('a retry already due without an address to send never loops the timer', async (t) => {
+  const internet = createFakeInternet();
+  internet.answer = { status: 500, text: '<html>error</html>' };
+  const world = await createWorld({ internet, config: { ...BASE_CONFIG, names: 'example.com' } });
+  t.after(() => world.app.stop());
+  await world.fake.configUpdated({ ...BASE_CONFIG, names: 'example.com', ipv4: false, ipv6: true });
+  world.advance(RETRY_FIRST_MS * 2);
+  for (let i = 0; i < 3; i += 1) {
+    await world.timers.runAll();
+    assert.equal(world.timers.pending.at(-1).delay, 300000);
+  }
+});
