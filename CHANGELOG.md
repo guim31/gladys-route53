@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
 ### Added
 
 - Amazon Route 53 dynamic DNS: the A records (and AAAA records, as an option)
@@ -27,4 +29,5 @@ the notes of the version's GitHub Release.
 - A minimal IAM policy, limited to the hosted zone, in the documentation.
 - Texts and documentation in English, French, German and Spanish.
 
-[Unreleased]: https://github.com/guim31/gladys-route53/commits/main
+[Unreleased]: https://github.com/guim31/gladys-route53/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-route53/releases/tag/v1.0.0
