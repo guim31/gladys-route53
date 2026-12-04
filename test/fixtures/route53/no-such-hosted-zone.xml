@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ErrorResponse xmlns="https://route53.amazonaws.com/doc/2013-04-01/"><Error><Type>Sender</Type><Code>NoSuchHostedZone</Code><Message>No hosted zone found with ID: ZNOSUCHZONE</Message><message>No hosted zone found with ID: ZNOSUCHZONE</message></Error><RequestId>00000000-0000-0000-0000-000000000000</RequestId></ErrorResponse>

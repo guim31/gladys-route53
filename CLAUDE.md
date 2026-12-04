@@ -16,7 +16,7 @@ its only runtime dependency. It started from the official JavaScript template.
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
+node --test test/route53.test.js          # one file
 node --test --test-name-pattern "plug"    # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
@@ -32,15 +32,18 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/app.js                        the integration: timer, checks, status, actions, triggers
+src/route53.js                    Route 53 API client, AWS Signature Version 4 by hand
+src/publicIp.js                   public address from three IP-echo services (two must agree)
+src/devices.js                    discovered devices and their states
+src/widgets.js                    dashboard widget (manifest `widgets`)
+src/texts.js                      every text, in en/fr/de/es
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/store.js, src/log.js          state under /data; failures logged once
+src/http.js                       fetch with timeout and bounded body
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (mandatory)
+test/                             node --test, against the SDK's fake Gladys and a fake Route 53
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -259,3 +262,31 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## Route 53 (propre à cette intégration)
+
+- **Pas d'AWS SDK** : `@aws-sdk/client-route-53` pèse des mégaoctets pour trois appels. La signature
+  SigV4 est faite à la main (`signRequest`, `node:crypto`), vérifiée par deux vecteurs officiels
+  d'AWS (`get-vanilla`, `get-vanilla-query-order-key-case`) dans `test/route53.test.js`. Route 53 est
+  global : un seul point d'accès, signé pour `us-east-1`, service `route53`.
+- Appels : `GetHostedZone` (nom de la zone, une fois par clé et zone), `ListResourceRecordSets`
+  (`name=…&maxitems=20`, puis filtre sur le nom et les types A/AAAA), `ChangeResourceRecordSets`
+  (POST sur `/rrset/`, un lot UPSERT par nom, A et AAAA ensemble). On **lit avant d'écrire**, et on
+  relit une fois par jour (`VERIFY_MS`) pour corriger une modification faite à la main.
+- Route 53 renvoie les noms avec un point final et `*` écrit `\052` : `plainName` les ramène à la
+  forme de l'utilisateur. Une IPv6 peut revenir écrite autrement : `sameAddress` canonise.
+- Jamais d'UPSERT sur un **alias** (`AliasTarget`) ni sur un jeu à **routage** (`SetIdentifier`,
+  plusieurs jeux pour un nom) : erreur `conflict`, permanente.
+- Erreurs : `<ErrorResponse><Error><Code>` (parfois `<Errors>` en plus, chez moto). Codes de clé
+  (`SignatureDoesNotMatch`, `InvalidClientTokenId`…) → `credentials` ; `AccessDenied` → `denied` ;
+  `NoSuchHostedZone` → `zone` ; `InvalidChangeBatch`/`InvalidInput` → `invalid` ; le reste
+  (`Throttling`, `PriorRequestNotComplete`, 5xx) → `server`, retenté. `credentials`, `zone` et
+  `unreachable` valent pour toute la zone : les noms suivants ne sont pas envoyés.
+- **moto** (`motoserver/moto`) sert de banc d'essai : `ROUTE53_ENDPOINT=http://<moto>:5000`. Avec
+  `INITIAL_NO_AUTH_ACTION_COUNT`, moto vérifie signatures et droits IAM, mais **rejette toute requête
+  GET signée** (`SignatureDoesNotMatch`) : il recalcule la signature avec les paramètres de requête
+  comme corps. Les POST passent ; les GET sont couverts par les vecteurs d'AWS. Ne pas « corriger »
+  la signature pour moto.
+- L'IPv6 publique n'est lisible que si le réseau Docker de Gladys a l'IPv6 (rare) : statut
+  `noAddress6`, les enregistrements A continuent d'être tenus.
+- Le widget tient en 10 lignes : deux adresses publiques et 8 noms (`MAX_NAMES`).

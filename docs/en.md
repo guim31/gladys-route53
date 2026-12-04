@@ -1,61 +1,178 @@
-# Demo Devices Template
+# Route 53 Dynamic DNS
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Keep A records (and AAAA records if you wish) of a hosted zone at
+[Amazon Route 53](https://aws.amazon.com/route53/) pointed at the public
+address of your home: `example.com`, `home.example.com`, `*.example.com`…
+Gladys reads the public address regularly and updates Route 53 as soon as it
+changes. This integration is **for Amazon Route 53 only**: for another dynamic
+DNS provider, look for its own integration in the store.
 
-## What you get
+> **Developed without the hardware: feedback welcome.** This integration was
+> tested against [moto](https://github.com/getmoto/moto), an AWS emulator
+> (zone, records, refused key, missing permission, unknown zone), but not
+> against a real AWS account nor a real Gladys installation. If something does
+> not work as described, please say so on the
+> [Gladys forum](https://community.gladysassistant.com) or in the
+> [issues](https://github.com/guim31/gladys-route53/issues).
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+## What you need
 
-## Configuration
+- Gladys Assistant 5.1.0 or later, with Internet access.
+- An AWS account with a **public hosted zone** in Route 53 (the domain may be
+  registered anywhere, as long as it uses the Route 53 name servers).
+- An **IAM user** limited to this zone, and an **access key** for it (below).
+  Never use the keys of the root account.
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+## Set up
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+1. In the AWS console, open **IAM**, then **Users**, and create a user (no
+   console access). Attach to it the policy below as an inline policy, with your
+   hosted zone ID.
+2. In the user's **Security credentials** tab, create an **access key** (use
+   case: "Application running outside AWS"). Copy the access key ID and the
+   secret access key: the secret is shown only once.
+3. In the Route 53 console, **Hosted zones**, copy the **Hosted zone ID** of
+   the zone, like `Z0123456789ABCDEFGHIJ`.
+4. In Gladys, open **Integrations**, then this integration, then
+   **Configuration**, and fill in:
+   - **Access key ID** and **Secret access key**: the key of step 2.
+   - **Hosted zone ID**: the ID of step 3.
+   - **Names to update**: the full names, separated by commas, like
+     `example.com, home.example.com`. Up to 8. A missing record is created.
+   - **TTL (seconds)**: 300 by default; 60 makes a change visible faster.
+   - **Update the A records (IPv4)**: on by default.
+   - **Update the AAAA records (IPv6)**: off by default. Turn it on only if the
+     Docker network of Gladys reaches the Internet over IPv6.
+   - **Check of the public address**: how often the public address is read, 5
+     minutes by default. Route 53 itself is only called when a record must
+     change.
+   - **Language of the integration texts**: the language of the feature names
+     and of the results.
+5. Save. The connection status says what is missing or what AWS refused.
+6. In the **Discover** tab, add the devices you want to follow.
 
-## Actions
+### IAM policy
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+The smallest policy that works: read the zone and its records, and only
+UPSERT A and AAAA records. Replace `Z0123456789ABCDEFGHIJ` with your hosted
+zone ID.
 
-## Scenes
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["route53:GetHostedZone", "route53:ListResourceRecordSets"],
+      "Resource": "arn:aws:route53:::hostedzone/Z0123456789ABCDEFGHIJ"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "route53:ChangeResourceRecordSets",
+      "Resource": "arn:aws:route53:::hostedzone/Z0123456789ABCDEFGHIJ",
+      "Condition": {
+        "ForAllValues:StringEquals": {
+          "route53:ChangeResourceRecordSetsRecordTypes": ["A", "AAAA"],
+          "route53:ChangeResourceRecordSetsActions": ["UPSERT"]
+        }
+      }
+    }
+  ]
+}
+```
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+To restrict the names too, add
+`"route53:ChangeResourceRecordSetsNormalizedRecordNames": ["home.example.com"]`
+to the condition.
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+## Devices
+
+- **One device per name** ("home.example.com (Route 53)"), with texts:
+  - **IPv4 address (A)** and **IPv6 address (AAAA)**: the value in place at
+    Route 53 (only the families turned on).
+  - **Last result**: `Up to date`, `Waiting`, or the last error (access key
+    refused, permission denied, hosted zone not found, name outside the
+    zone…).
+  - **Last update**: when the record was last checked or changed.
+- **Public address (Route 53)**: the **Public IPv4** and/or **Public IPv6**
+  of the home.
+
+Before changing anything, the integration reads the records of the name and
+sends only what differs (one change batch per name, A and AAAA together). It
+calls Route 53 only when the public address differs from the one in place,
+when a name, the key, the zone or the TTL changes, once a day to check that
+nobody changed the record by hand, or on demand. What Route 53 holds is kept,
+so a restart of Gladys sends nothing. A failed update is retried after 2, 4,
+8… minutes (one hour at most); a refused key, a missing permission or an
+unknown zone waits for a new address or a new configuration.
 
 ## Dashboard
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+The **Route 53 dynamic DNS** widget shows the public address, one row per name
+(its address when up to date, the error otherwise), the time of the last check
+and an **Update now** button. Its settings hide the public address (**Show the
+public address**) and the button (**Show the Update button**).
+
+## Scenes
+
+### Triggers
+
+- **Route 53: public address changed**: the public IPv4 or IPv6 address of
+  the home changed. Filter: **Address** (IPv4 or IPv6). Variables: **Address
+  family**, **New address**, **Previous address**.
+- **Route 53: record updated**: Route 53 pointed a name at a new address.
+  Filter: **Name**. Variables: **Name**, **IPv4 address**, **IPv6 address**.
+- **Route 53: update failed**: a name could not be updated, once per error and
+  not at every retry. Filters: **Name**, **Reason**. Variables: **Name**,
+  **Reason**, **Route 53 answer**.
+
+### Actions
+
+- **Route 53: update now**: reads and fixes every record. Fails when a name
+  could not be updated. Outputs: **Names up to date**, **Public IPv4**,
+  **Public IPv6**.
+
+The **Update now** action of the Configuration screen does the same, at most
+once a minute.
+
+### Scene ideas
+
+- Receive a message when the public address of the home changes.
+- Receive a message when an update fails with the reason **Permission
+  denied**.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **"AWS refuses the access key"**: check the access key ID and the secret
+  (create a new key if the secret is lost), and that the key is active.
+- **"The IAM user lacks a permission on the zone"**: attach the policy above,
+  with the right hosted zone ID.
+- **"Route 53 does not find the hosted zone"**: copy the hosted zone ID again
+  from the Route 53 console.
+- **"A name does not belong to the hosted zone"**: a name must end with the
+  name of the zone.
+- **"A name has an alias or routing policy record"**: the integration never
+  replaces an alias (CloudFront, load balancer…) or a weighted, latency or
+  failover record. Use another name.
+- **"Route 53 refused a change"**: often a CNAME already on the name. The
+  logs give the answer of Route 53.
+- Once the problem is fixed at AWS, save the configuration again or use
+  **Update now**: a refused name is not retried before.
+- **"The public IPv6 cannot be read"**: the Docker network of Gladys has no
+  IPv6. Turn off **Update the AAAA records (IPv6)**.
+- For details, start the integration with the `LOG_LEVEL=debug` environment
+  variable. The secret and the access key never appear in the logs.
+
+## Limits
+
+- Amazon Route 53 only, one hosted zone per installation, 8 names at most.
+- Route 53 API calls are free, and well below the AWS limit of 5 requests per
+  second; the hosted zone itself is billed by AWS (about 0.50 USD a month).
+- The public address is read from three Internet services (ipify, icanhazip,
+  ident.me); two must agree before a record is moved, so one wrong answer
+  never changes your DNS.
+- IPv6 needs IPv6 in the Docker network of Gladys, which is rare.
+- Behind a CGNAT (some 4G and fibre boxes), the public address is shared and
+  dynamic DNS cannot reach your home.
+- Not affiliated with Amazon Web Services. Amazon Route 53 is a trademark of
+  Amazon.com, Inc. or its affiliates.

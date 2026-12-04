@@ -1,8 +1,8 @@
 {
-  "name": "gladys-integration-template-js",
+  "name": "gladys-route53",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "Gladys Assistant integration: keeps A and AAAA records of an Amazon Route 53 hosted zone pointed at the public address of the home (dynamic DNS).",
   "type": "module",
   "main": "index.js",
   "scripts": {
@@ -25,5 +25,9 @@
     "globals": "^17.13.0",
     "prettier": "^3.9.9"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/guim31/gladys-route53.git"
+  }
 }

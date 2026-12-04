@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ErrorResponse xmlns="https://route53.amazonaws.com/doc/2013-04-01/"><Error><Type>Sender</Type><Code>InvalidChangeBatch</Code><Message>RRSet with DNS name home.example.org is not permitted in zone example.com.</Message><message>RRSet with DNS name home.example.org is not permitted in zone example.com.</message></Error><RequestId>00000000-0000-0000-0000-000000000000</RequestId></ErrorResponse>

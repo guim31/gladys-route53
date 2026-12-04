@@ -30,6 +30,18 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration handles:
+
+- an **AWS access key** (ID and secret access key) of an IAM user, from the
+  Gladys configuration: the secret signs the requests (AWS Signature Version 4)
+  and is never sent, logged nor written to disk. Give this user only the
+  minimal policy of the documentation, limited to one hosted zone;
+- under `/data`, `route53-state.json`: the public addresses, and per name the
+  addresses in place at Route 53, the last error and a short hash of the key,
+  zone and TTL (to notice a change);
+- outgoing HTTPS requests only: `route53.amazonaws.com`, and three public
+  address services (ipify, icanhazip, ident.me). No port is opened.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
 and the third-party services and devices the integration talks to.

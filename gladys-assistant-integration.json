@@ -1,177 +1,701 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Route 53 Dynamic DNS",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Keeps A and AAAA records of your Amazon Route 53 zone pointed at the public address of your home.",
+    "fr": "Garde les enregistrements A et AAAA de votre zone Amazon Route 53 sur l'adresse publique du foyer.",
+    "de": "Hält A- und AAAA-Einträge deiner Amazon-Route-53-Zone auf der öffentlichen Adresse deines Zuhauses.",
+    "es": "Mantiene los registros A y AAAA de su zona Amazon Route 53 en la dirección pública de su casa."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-route53:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-route53/main/cover.png",
+  "categories": ["network"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Amazon Route 53 dynamic DNS",
+        "fr": "DNS dynamique Amazon Route 53",
+        "de": "Dynamisches DNS mit Amazon Route 53",
+        "es": "DNS dinámico de Amazon Route 53"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Create an IAM user limited to your hosted zone (policy in the documentation) and an access key for it. Route 53 is only called when the public address changes, or once a day to check. Route 53 only. Not affiliated with Amazon Web Services.",
+        "fr": "Créez un utilisateur IAM limité à votre zone hébergée (politique dans la documentation) et une clé d'accès pour lui. Route 53 n'est appelé que si l'adresse publique change, ou une fois par jour pour vérifier. Route 53 seulement. Non affilié à Amazon Web Services.",
+        "de": "Lege einen IAM-Benutzer an, der auf deine gehostete Zone beschränkt ist (Richtlinie in der Doku), und einen Zugriffsschlüssel dafür. Route 53 wird nur aufgerufen, wenn sich die öffentliche Adresse ändert, oder einmal am Tag zur Prüfung. Nur Route 53. Nicht mit Amazon Web Services verbunden.",
+        "es": "Cree un usuario IAM limitado a su zona alojada (política en la documentación) y una clave de acceso para él. Solo se llama a Route 53 cuando cambia la dirección pública, o una vez al día para comprobar. Solo Route 53. Sin relación con Amazon Web Services."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html",
+          "label": {
+            "en": "Create an IAM access key",
+            "fr": "Créer une clé d'accès IAM",
+            "de": "IAM-Zugriffsschlüssel erstellen",
+            "es": "Crear una clave de acceso IAM"
+          }
+        },
+        {
+          "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ListInfoOnHostedZone.html",
+          "label": {
+            "en": "Find the hosted zone ID",
+            "fr": "Trouver l'ID de la zone hébergée",
+            "de": "ID der gehosteten Zone finden",
+            "es": "Encontrar el ID de la zona alojada"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "access_key_id",
+      "type": "string",
+      "label": {
+        "en": "Access key ID",
+        "fr": "ID de clé d'accès",
+        "de": "Zugriffsschlüssel-ID",
+        "es": "ID de clave de acceso"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
       "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+        "en": "The access key of the IAM user, like AKIA… (20 characters).",
+        "fr": "La clé d'accès de l'utilisateur IAM, comme AKIA… (20 caractères).",
+        "de": "Der Zugriffsschlüssel des IAM-Benutzers, wie AKIA… (20 Zeichen).",
+        "es": "La clave de acceso del usuario IAM, como AKIA… (20 caracteres)."
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "required": false
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
-    },
-    {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "secret_access_key",
+      "type": "secret",
+      "label": {
+        "en": "Secret access key",
+        "fr": "Clé d'accès secrète",
+        "de": "Geheimer Zugriffsschlüssel",
+        "es": "Clave de acceso secreta"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Shown once by AWS when the access key is created.",
+        "fr": "Affichée une seule fois par AWS à la création de la clé d'accès.",
+        "de": "Wird von AWS nur einmal beim Erstellen des Zugriffsschlüssels angezeigt.",
+        "es": "AWS la muestra una sola vez al crear la clave de acceso."
+      },
+      "required": false
+    },
+    {
+      "key": "zone_id",
+      "type": "string",
+      "label": {
+        "en": "Hosted zone ID",
+        "fr": "ID de zone hébergée",
+        "de": "ID der gehosteten Zone",
+        "es": "ID de zona alojada"
+      },
+      "description": {
+        "en": "In the Route 53 console, Hosted zones: the ID of the zone, like Z0123456789ABCDEFGHIJ.",
+        "fr": "Dans la console Route 53, Hosted zones : l'ID de la zone, comme Z0123456789ABCDEFGHIJ.",
+        "de": "In der Route-53-Konsole unter Hosted zones: die ID der Zone, wie Z0123456789ABCDEFGHIJ.",
+        "es": "En la consola de Route 53, Hosted zones: el ID de la zona, como Z0123456789ABCDEFGHIJ."
+      },
+      "required": false
+    },
+    {
+      "key": "names",
+      "type": "string",
+      "label": {
+        "en": "Names to update",
+        "fr": "Noms à mettre à jour",
+        "de": "Zu aktualisierende Namen",
+        "es": "Nombres que actualizar"
+      },
+      "description": {
+        "en": "Full names, separated by commas: example.com, home.example.com, *.example.com. Up to 8.",
+        "fr": "Noms complets, séparés par des virgules : exemple.fr, maison.exemple.fr, *.exemple.fr. Jusqu'à 8.",
+        "de": "Vollständige Namen, durch Kommas getrennt: example.com, home.example.com, *.example.com. Bis zu 8.",
+        "es": "Nombres completos, separados por comas: ejemplo.es, casa.ejemplo.es, *.ejemplo.es. Hasta 8."
+      },
+      "placeholder": {
+        "en": "home.example.com",
+        "fr": "maison.exemple.fr",
+        "de": "home.example.com",
+        "es": "casa.ejemplo.es"
+      },
+      "required": false
+    },
+    {
+      "key": "ttl",
+      "type": "number",
+      "label": {
+        "en": "TTL (seconds)",
+        "fr": "TTL (secondes)",
+        "de": "TTL (Sekunden)",
+        "es": "TTL (segundos)"
+      },
+      "description": {
+        "en": "How long resolvers keep the address. Short is better for a home connection: 60 to 300.",
+        "fr": "Durée de conservation de l'adresse par les résolveurs. Court, c'est mieux pour une box : 60 à 300.",
+        "de": "Wie lange Resolver die Adresse behalten. Kurz ist besser für einen Heimanschluss: 60 bis 300.",
+        "es": "Tiempo que los resolvedores conservan la dirección. Corto es mejor para una conexión doméstica: 60 a 300."
       },
       "required": false,
       "default": 300,
       "min": 60,
-      "max": 3600
-    }
-  ],
-  "actions": [
-    {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
+      "max": 86400
     },
     {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
+      "key": "ipv4",
+      "type": "boolean",
+      "label": {
+        "en": "Update the A records (IPv4)",
+        "fr": "Mettre à jour les enregistrements A (IPv4)",
+        "de": "A-Einträge aktualisieren (IPv4)",
+        "es": "Actualizar los registros A (IPv4)"
+      },
+      "required": false,
+      "default": true
+    },
+    {
+      "key": "ipv6",
+      "type": "boolean",
+      "label": {
+        "en": "Update the AAAA records (IPv6)",
+        "fr": "Mettre à jour les enregistrements AAAA (IPv6)",
+        "de": "AAAA-Einträge aktualisieren (IPv6)",
+        "es": "Actualizar los registros AAAA (IPv6)"
+      },
+      "description": {
+        "en": "Only if the Docker network of Gladys has IPv6 access to the internet.",
+        "fr": "Seulement si le réseau Docker de Gladys a un accès IPv6 à internet.",
+        "de": "Nur wenn das Docker-Netz von Gladys IPv6-Zugang zum Internet hat.",
+        "es": "Solo si la red Docker de Gladys tiene acceso IPv6 a internet."
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "interval",
+      "type": "select",
+      "label": {
+        "en": "Check of the public address",
+        "fr": "Contrôle de l'adresse publique",
+        "de": "Prüfung der öffentlichen Adresse",
+        "es": "Comprobación de la dirección pública"
+      },
+      "description": {
+        "en": "How often the public address is read. Route 53 itself is only called when a record must change.",
+        "fr": "Fréquence de lecture de l'adresse publique. Route 53 n'est appelé que lorsqu'un enregistrement doit changer.",
+        "de": "Wie oft die öffentliche Adresse gelesen wird. Route 53 selbst wird nur aufgerufen, wenn sich ein Eintrag ändern muss.",
+        "es": "Frecuencia de lectura de la dirección pública. Solo se llama a Route 53 cuando un registro debe cambiar."
+      },
+      "required": false,
+      "default": "300",
+      "options": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "value": "60",
+          "label": {
+            "en": "Every minute",
+            "fr": "Toutes les minutes",
+            "de": "Jede Minute",
+            "es": "Cada minuto"
+          }
+        },
+        {
+          "value": "300",
+          "label": {
+            "en": "Every 5 minutes",
+            "fr": "Toutes les 5 minutes",
+            "de": "Alle 5 Minuten",
+            "es": "Cada 5 minutos"
+          }
+        },
+        {
+          "value": "900",
+          "label": {
+            "en": "Every 15 minutes",
+            "fr": "Toutes les 15 minutes",
+            "de": "Alle 15 Minuten",
+            "es": "Cada 15 minutos"
+          }
+        },
+        {
+          "value": "1800",
+          "label": {
+            "en": "Every 30 minutes",
+            "fr": "Toutes les 30 minutes",
+            "de": "Alle 30 Minuten",
+            "es": "Cada 30 minutos"
+          }
+        },
+        {
+          "value": "3600",
+          "label": {
+            "en": "Every hour",
+            "fr": "Toutes les heures",
+            "de": "Jede Stunde",
+            "es": "Cada hora"
+          }
+        }
+      ]
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the integration texts",
+        "fr": "Langue des textes de l'intégration",
+        "de": "Sprache der Texte der Integration",
+        "es": "Idioma de los textos de la integración"
+      },
+      "description": {
+        "en": "Used for the feature names (set when a device is added) and the results of the records.",
+        "fr": "Pour les noms des fonctionnalités (fixés à l'ajout d'un appareil) et les résultats des enregistrements.",
+        "de": "Für die Namen der Funktionen (beim Hinzufügen eines Geräts festgelegt) und die Ergebnisse der Einträge.",
+        "es": "Para los nombres de las funciones (fijados al añadir un dispositivo) y los resultados de los registros."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
         }
       ]
     }
   ],
+  "actions": [
+    {
+      "key": "update_now",
+      "label": {
+        "en": "Update now",
+        "fr": "Mettre à jour maintenant",
+        "de": "Jetzt aktualisieren",
+        "es": "Actualizar ahora"
+      },
+      "description": {
+        "en": "Reads the public address and the records, and fixes every record that differs. At most once a minute.",
+        "fr": "Lit l'adresse publique et les enregistrements, et corrige chaque enregistrement qui diffère. Au plus une fois par minute.",
+        "de": "Liest die öffentliche Adresse und die Einträge und korrigiert jeden abweichenden Eintrag. Höchstens einmal pro Minute.",
+        "es": "Lee la dirección pública y los registros, y corrige cada registro que difiera. Como máximo una vez por minuto."
+      },
+      "timeout_seconds": 90
+    }
+  ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "public_ip_changed",
+      "label": {
+        "en": "Route 53: public address changed",
+        "fr": "Route 53 : adresse publique changée",
+        "de": "Route 53: öffentliche Adresse geändert",
+        "es": "Route 53: dirección pública cambiada"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The public IPv4 or IPv6 address of the home changed (seen at the next check).",
+        "fr": "L'adresse IPv4 ou IPv6 publique de la maison a changé (vu au contrôle suivant).",
+        "de": "Die öffentliche IPv4- oder IPv6-Adresse deines Zuhauses hat sich geändert (bei der nächsten Prüfung erkannt).",
+        "es": "La dirección IPv4 o IPv6 pública de la casa ha cambiado (detectado en la siguiente comprobación)."
+      },
+      "variables": [
+        {
+          "key": "family",
+          "type": "string",
+          "label": {
+            "en": "Address family",
+            "fr": "Famille d'adresse",
+            "de": "Adressfamilie",
+            "es": "Familia de dirección"
+          }
+        },
+        {
+          "key": "ip",
+          "type": "string",
+          "label": {
+            "en": "New address",
+            "fr": "Nouvelle adresse",
+            "de": "Neue Adresse",
+            "es": "Nueva dirección"
+          }
+        },
+        {
+          "key": "previous_ip",
+          "type": "string",
+          "label": {
+            "en": "Previous address",
+            "fr": "Adresse précédente",
+            "de": "Vorherige Adresse",
+            "es": "Dirección anterior"
+          }
+        }
+      ],
+      "fields": [
+        {
+          "key": "family",
+          "type": "select",
+          "label": {
+            "en": "Address",
+            "fr": "Adresse",
+            "de": "Adresse",
+            "es": "Dirección"
+          },
+          "required": false,
+          "options": [
+            {
+              "value": "ipv4",
+              "label": {
+                "en": "IPv4",
+                "fr": "IPv4",
+                "de": "IPv4",
+                "es": "IPv4"
+              }
+            },
+            {
+              "value": "ipv6",
+              "label": {
+                "en": "IPv6",
+                "fr": "IPv6",
+                "de": "IPv6",
+                "es": "IPv6"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "record_updated",
+      "label": {
+        "en": "Route 53: record updated",
+        "fr": "Route 53 : enregistrement mis à jour",
+        "de": "Route 53: Eintrag aktualisiert",
+        "es": "Route 53: registro actualizado"
+      },
+      "description": {
+        "en": "Route 53 pointed a name at a new address.",
+        "fr": "Route 53 a pointé un nom sur une nouvelle adresse.",
+        "de": "Route 53 hat einen Namen auf eine neue Adresse gesetzt.",
+        "es": "Route 53 ha apuntado un nombre a una nueva dirección."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Name",
+            "fr": "Nom",
+            "de": "Name",
+            "es": "Nombre"
+          },
+          "required": false
+        }
+      ],
+      "variables": [
+        {
+          "key": "name",
+          "type": "string",
+          "label": {
+            "en": "Name",
+            "fr": "Nom",
+            "de": "Name",
+            "es": "Nombre"
+          }
         },
         {
-          "key": "target",
+          "key": "ipv4",
+          "type": "string",
+          "label": {
+            "en": "IPv4 address",
+            "fr": "Adresse IPv4",
+            "de": "IPv4-Adresse",
+            "es": "Dirección IPv4"
+          }
+        },
+        {
+          "key": "ipv6",
+          "type": "string",
+          "label": {
+            "en": "IPv6 address",
+            "fr": "Adresse IPv6",
+            "de": "IPv6-Adresse",
+            "es": "Dirección IPv6"
+          }
+        }
+      ]
+    },
+    {
+      "key": "update_failed",
+      "label": {
+        "en": "Route 53: update failed",
+        "fr": "Route 53 : mise à jour échouée",
+        "de": "Route 53: Aktualisierung fehlgeschlagen",
+        "es": "Route 53: actualización fallida"
+      },
+      "description": {
+        "en": "A name could not be updated: once per error, not at every retry.",
+        "fr": "Un nom n'a pas pu être mis à jour : une fois par erreur, pas à chaque essai.",
+        "de": "Ein Name konnte nicht aktualisiert werden: einmal pro Fehler, nicht bei jedem Versuch.",
+        "es": "No se ha podido actualizar un nombre: una vez por error, no en cada intento."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Name",
+            "fr": "Nom",
+            "de": "Name",
+            "es": "Nombre"
+          },
+          "required": false
+        },
+        {
+          "key": "reason",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Reason",
+            "fr": "Raison",
+            "de": "Grund",
+            "es": "Motivo"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "credentials",
+              "label": {
+                "en": "Access key refused",
+                "fr": "Clé d'accès refusée",
+                "de": "Zugriffsschlüssel abgelehnt",
+                "es": "Clave de acceso rechazada"
+              }
+            },
+            {
+              "value": "denied",
+              "label": {
+                "en": "Permission denied",
+                "fr": "Permission refusée",
+                "de": "Berechtigung verweigert",
+                "es": "Permiso denegado"
+              }
+            },
+            {
+              "value": "zone",
+              "label": {
+                "en": "Hosted zone not found",
+                "fr": "Zone hébergée introuvable",
+                "de": "Gehostete Zone nicht gefunden",
+                "es": "Zona alojada no encontrada"
+              }
+            },
+            {
+              "value": "outside",
+              "label": {
+                "en": "Name outside the zone",
+                "fr": "Nom hors de la zone",
+                "de": "Name außerhalb der Zone",
+                "es": "Nombre fuera de la zona"
+              }
+            },
+            {
+              "value": "conflict",
+              "label": {
+                "en": "Alias or routing record in place",
+                "fr": "Alias ou routage déjà en place",
+                "de": "Alias- oder Routing-Eintrag vorhanden",
+                "es": "Alias o enrutamiento existente"
+              }
+            },
+            {
+              "value": "invalid",
+              "label": {
+                "en": "Change refused by Route 53",
+                "fr": "Modification refusée par Route 53",
+                "de": "Änderung von Route 53 abgelehnt",
+                "es": "Cambio rechazado por Route 53"
+              }
+            },
+            {
+              "value": "server",
+              "label": {
+                "en": "Route 53 error",
+                "fr": "Erreur de Route 53",
+                "de": "Route-53-Fehler",
+                "es": "Error de Route 53"
+              }
+            },
+            {
+              "value": "unreachable",
+              "label": {
+                "en": "Route 53 unreachable",
+                "fr": "Route 53 injoignable",
+                "de": "Route 53 nicht erreichbar",
+                "es": "Route 53 inaccesible"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Name",
+            "fr": "Nom",
+            "de": "Name",
+            "es": "Nombre"
+          }
+        },
+        {
+          "key": "reason",
+          "type": "string",
+          "label": {
+            "en": "Reason",
+            "fr": "Raison",
+            "de": "Grund",
+            "es": "Motivo"
+          }
+        },
+        {
+          "key": "error",
+          "type": "string",
+          "label": {
+            "en": "Route 53 answer",
+            "fr": "Réponse de Route 53",
+            "de": "Antwort von Route 53",
+            "es": "Respuesta de Route 53"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "update_now",
+      "label": {
+        "en": "Route 53: update now",
+        "fr": "Route 53 : mettre à jour maintenant",
+        "de": "Route 53: jetzt aktualisieren",
+        "es": "Route 53: actualizar ahora"
       },
-      "timeout_seconds": 15,
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ],
+      "description": {
+        "en": "Reads and fixes every record. Fails when a name could not be updated.",
+        "fr": "Lit et corrige chaque enregistrement. Échoue si un nom n'a pas pu être mis à jour.",
+        "de": "Liest und korrigiert jeden Eintrag. Schlägt fehl, wenn ein Name nicht aktualisiert werden konnte.",
+        "es": "Lee y corrige cada registro. Falla si no se ha podido actualizar un nombre."
+      },
+      "timeout_seconds": 90,
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "updated",
+          "type": "number",
+          "label": {
+            "en": "Names up to date",
+            "fr": "Noms à jour",
+            "de": "Aktuelle Namen",
+            "es": "Nombres al día"
+          }
+        },
+        {
+          "key": "ipv4",
+          "type": "string",
+          "label": {
+            "en": "Public IPv4",
+            "fr": "IPv4 publique",
+            "de": "Öffentliche IPv4",
+            "es": "IPv4 pública"
+          }
+        },
+        {
+          "key": "ipv6",
+          "type": "string",
+          "label": {
+            "en": "Public IPv6",
+            "fr": "IPv6 publique",
+            "de": "Öffentliche IPv6",
+            "es": "IPv6 pública"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "status",
+      "label": {
+        "en": "Route 53 dynamic DNS",
+        "fr": "DNS dynamique Route 53",
+        "de": "Dynamisches DNS Route 53",
+        "es": "DNS dinámico Route 53"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Public address, state of each name and an Update now button.",
+        "fr": "Adresse publique, état de chaque nom et bouton Mettre à jour.",
+        "de": "Öffentliche Adresse, Zustand jedes Namens und Schaltfläche zum Aktualisieren.",
+        "es": "Dirección pública, estado de cada nombre y botón Actualizar ahora."
+      },
+      "icon": "globe",
+      "action_timeout_seconds": 90,
+      "settings": [
+        {
+          "key": "show_public_ip",
+          "type": "boolean",
+          "label": {
+            "en": "Show the public address",
+            "fr": "Afficher l'adresse publique",
+            "de": "Öffentliche Adresse anzeigen",
+            "es": "Mostrar la dirección pública"
+          },
+          "required": false,
+          "default": true
+        },
+        {
+          "key": "show_update_button",
+          "type": "boolean",
+          "label": {
+            "en": "Show the Update button",
+            "fr": "Afficher le bouton Mettre à jour",
+            "de": "Schaltfläche Aktualisieren anzeigen",
+            "es": "Mostrar el botón Actualizar"
+          },
+          "required": false,
+          "default": true
+        }
+      ]
     }
   ]
 }
